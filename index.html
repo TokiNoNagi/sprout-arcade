@@ -20,6 +20,10 @@ h2{margin:0 0 12px;font-size:26px}p{line-height:1.7;margin:12px 3px}
 small{display:block;color:#59607c;font-size:13px;line-height:1.55}
 b{color:#ae4a32}em{font-style:normal;background:#e5eddb;border-radius:12px;padding:4px 10px;font-size:14px;display:inline-block;margin:3px}
 footer{margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.nova{position:absolute;left:300px;top:544px;width:85px;height:60px;padding:0;font-size:16px;line-height:1.25;border-radius:20px;background:linear-gradient(#fff39b,#ffae31);box-shadow:0 3px #333450,inset 0 -5px #ff8626}
+.nova:disabled{visibility:hidden}
+.charged{animation:shine .8s ease-in-out infinite alternate}
+@keyframes shine{to{box-shadow:0 3px #333450,0 0 0 4px white,0 0 17px 8px #ffbf37}}
 </style>
 <main><canvas width="800" height="1600"></canvas><section></section></main>
 <script>
@@ -216,7 +220,7 @@ const zone=()=>['风铃原野','蜜糖山谷','薄荷丘陵'][region()]
 const back=()=>btn('返回营地',home)
 function guide(){
  page('guide')
- dialog('守卫手册','<div style="text-align:left"><p>松手自动拦截。按住提前开火，射速 ×1.8，能量耗尽后自动充能。左右滑动扫射。优先拦截靠近虚线的魔物。</p><p>每波 15 秒。普通魔物突破扣 1 点，小龙扣 2 点。第 4、8 波的王冠魔物突破会直接结束战斗。</p><p>拾取自动完成。每级伤害 ×1.55。搭档各 1 级立即进化，可同时装备三把进化枪。连杀充满金槽，开启 6 秒魔晶狂潮，火力翻倍、额外掉落魔晶。</p><small>雷霆双轨　连锁 + 超频 → 落雷跳链<br>冰川棱镜　霜冻 + 穿甲 → 穿透冰潮<br>熔星重炮　爆破 + 重弹 → 陨石火场</small><p>三地循环，逐章增强。山谷蘑菇耐久 +35%，丘陵小龙更多、飞得更远。结算自动保存。</p></div>',back()+btn('元素图鉴',()=>codex(guide)))
+ dialog('守卫手册','<div style="text-align:left"><p>松手自动拦截。按住提前开火，射速 ×1.8，能量耗尽后自动充能。左右滑动扫射。优先拦截靠近虚线的魔物。</p><p>每波 15 秒。普通魔物突破扣 1 点，小龙扣 2 点。首领突破直接失败。星落炮蓄满后点按清场，飞翼宝箱可补充星能。</p><p>拾取自动完成。每级伤害 ×1.55。搭档各 1 级立即进化，可同时装备三把进化枪。连杀充满金槽，开启 6 秒魔晶狂潮，火力翻倍、额外掉落魔晶。</p><small>雷霆双轨　连锁 + 超频 → 落雷跳链<br>冰川棱镜　霜冻 + 穿甲 → 穿透冰潮<br>熔星重炮　爆破 + 重弹 → 陨石火场</small><p>首领半血变招。风铃王召援，蜜糖王开盾（克制可破防），薄荷王蓄力冲锋。</p></div>',back()+btn('元素图鉴',()=>codex(guide)))
 }
 const nodes=[['重型枪管','伤害 ×1.35'],['弹药工坊','射速 +15%'],['橡木围墙','耐久 +3'],['精密瞄具','暴击 +5%'],['魔晶棱镜','结算 +25%'],['战术补给','重抽 +1']]
 function tech(){
@@ -273,19 +277,99 @@ const cards=[
 const skills=['六道落雷 · 闪电跳链','三路冰矛 · 冰潮冻结','五颗陨星 · 持续燃烧']
 const colors=['#ffda46','#8ce6ff','#ff9672','#bfa9fb','#93ebad']
 // A run owns all transient combat state. Only settlement and workshop changes persist.
+const kings=['风铃王','蜜糖王','薄荷王']
+const moves=['召唤两翼伏兵','展开蜂蜜护盾','向前冲锋']
+function launch(){
+ const r=run
+ if(mode!=='play'||r.burst||r.energy<100||r.nova>0)return
+ r.energy=0;r.nova=1.55;r.fired++;r.strikes=0;r.heat=1;r.lock=false
+ melody([330,494,659,988,1318],.065)
+}
+function novaStep(r,dt){
+ if(r.nova>0){
+  r.nova=max(0,r.nova-dt)
+  let y=650-(1.55-r.nova)*410
+  for(let e of r.en)if(e.hp>0&&e.y>=y&&e.swept!==r.fired){
+   e.swept=r.fired
+   let before=r.kills
+   hit(e,e.k===3?e.max*.16:e.max,false,(e.el+2)%3,false,true)
+   if(before<r.kills)r.strikes++
+  }
+ }else{
+  let gain=(r.kills-r.prevKills)*.056+(r.reactions-r.prevReact)*.072+dt*.65
+  r.energy=min(100,r.energy+gain)
+ }
+ r.prevKills=r.kills;r.prevReact=r.reactions
+ let ready=r.energy>=100&&!r.burst
+ if(r.control&&r.control.disabled===ready){r.control.disabled=!ready;r.control.classList.toggle('charged',ready)}
+}
+function royal(r,b){
+ r.warning=2.2
+ if(r.zone===0){
+  for(let j=0;j<12&&r.en.length<260;j++){
+   spawn(0)
+   let q=r.en[r.en.length-1]
+   q.ox=j%2?330:70;q.y=170+j*10;q.v*=1.18
+  }
+ }else if(r.zone===1)b.guard=3
+ else b.dash=2.25
+}
+function summonChest(r){
+ spawn(0)
+ let q=r.en[r.en.length-1]
+ q.chest=true;q.hp*=19;q.max=q.hp;q.v=74;q.ox=200;q.y=192
+ r.lootNotice=1.35
+}
+function chest(x,y,s){
+ local(x,y,s,.09*sin(clock*6),()=>{
+ for(let dir of [-1,1])local(dir*27,0,1,dir*sin(clock*11)*.4,()=>{
+ c.scale(dir,1)
+ path('M0 2Q7 -16 33 -20Q34 -10 24 -6L29 -5Q24 9 0 13Z',white,3)})
+ box(-32,-22,64,46,9,'#ad503a',4)
+ box(-32,-28,64,24,9,gold,4);box(-26,-23,52,10,4,'#fff1a8')
+ box(-26,0,52,19,5,'#ef8e34')
+ box(-10,-10,20,21,5,gold,3);oval(0,0,4,5,ink)
+ sparkle(-27,-24,1.1);sparkle(25,15,.85)
+ })
+}
+function sky(r){
+ if(r.nova>0){
+  let y=650-(1.55-r.nova)*410
+  c.save();c.beginPath();c.rect(0,140,400,481);c.clip()
+  box(0,y,400,240,0,fade(y,240,'#fff9c9','#ffb92c66','#ff74be00'))
+  for(let i=0;i<18;i++){
+   let x=i*23,z=y+10*sin(clock*12+i)
+   local(x,z,1,0,()=>path('M0 -32L12 45H-12Z',tints[i%3]))
+   sparkle(x,z,1.8)
+   sparkle(x,z+((clock*170+73*i)%190),1)
+  }
+  c.restore()
+  label(r.strikes?'星落炮  ×'+r.strikes:'星落炮',200,450,26,gold,5)
+ }else if(r.warning>0)label(moves[r.zone],200,202,20,'#ffd579',5)
+ else if(r.lootNotice>0)label('飞翼宝箱 · 击破有奖',200,330,19,gold)
+ else if(r.rewardTime>0)label('宝箱  +60 魔晶  +25% 星能',200,215,17,gold)
+ if(r.energy<100){
+  box(300,544,85,60,20,ink,2)
+  label('星落炮',342,561,15,white,0)
+  label(Math.floor(r.energy)+'%',342,580,14,gold,0)
+  box(309,592,67,5,2,'#656080')
+  box(309,592,67*r.energy/100,5,2,gold)
+ }
+}
+
 function start(){
  page('play')
  let hp=12+save.tree[2]*3
- run={id:Date.now(),lastSave:0,hp,max:hp,t:0,w:0,spawn:0,kills:0,xp:0,lv:1,need:32,element:-1,ammo:0,combo:0,pips:0,mask:0,rockets:[],wait:0,alert:0,pulse:0,pending:0,droneTime:0,volleys:0,lastKill:-5,meter:0,rush:0,rushes:0,bonus:0,reactions:0,burst:null,finale:0,notice:0,reroll:1+save.tree[5],a:0,cool:0,flash:0,red:0,spin:0,heat:1,boost:false,
+ run={zone:region(),energy:45,prevKills:0,prevReact:0,nova:0,fired:0,loot:0,warning:0,lootNotice:0,rewardTime:0,peak:0,id:Date.now(),lastSave:0,hp,max:hp,t:0,w:0,spawn:0,kills:0,xp:0,lv:1,need:32,element:-1,ammo:0,combo:0,pips:0,mask:0,rockets:[],wait:0,alert:0,pulse:0,pending:0,droneTime:0,volleys:0,lastKill:-5,meter:0,rush:0,rushes:0,bonus:0,reactions:0,burst:null,finale:0,notice:0,reroll:1+save.tree[5],a:0,cool:0,flash:0,red:0,spin:0,heat:1,boost:false,
  focus:-1,call:0,morph:0,boom:0,cd:[0,0,0],casts:[0,0,0],waves:[],pools:[],meteors:[],spells:[],l:Array(12).fill(0),en:[],fx:[],lines:[],bosses:0}
  run.w=1;checkpoint(); for(let i=0;i<16;i++){spawn(i%3===0?1:0);let e=run.en[i];e.y=204+i*11;e.ox=45+i*131%310}
  play()
 }
 function play(){
  page('play')
- ui.innerHTML=btn('Ⅱ',pause,'abs round','right:13px;top:28px;font-size:23px')+
+ ui.innerHTML=btn('★ 星落炮<br>释放',launch,'nova','',true)+btn('Ⅱ',pause,'abs round','right:13px;top:28px;font-size:23px')+
  '<div style="position:absolute;bottom:26px;left:18px;display:flex;gap:8px">'+['轮转',...names].map((v,i)=>btn((i?icon(schools[i-1],22)+v+icon('hand'+(i-1),30):v),()=>attune(i-1),'rune','padding:5px 0;width:85px;height:48px;border-radius:22px;background:'+(['#fff6df',...tints][i]))).join('')+'</div>'
- attune(run.element)
+ run.control=ui.querySelector(".nova");attune(run.element)
 }
 function attune(i){
  run.element=i
@@ -294,7 +378,7 @@ function attune(i){
 function pause(){
  page('paused')
  let r=run
- dialog('稍事休息','<p>第 '+r.w+' 波　·　击败 '+r.kills+' 只</p><p>单发 '+fmt(power())+'　射速 '+rate().toFixed(1)+'/秒</p>'+r.l.map((v,i)=>v?'<em>'+cards[i][0]+' '+v+'</em>':'').join('')+'<p>左右滑动瞄准，松手自动追踪</p>',btn('元素图鉴',()=>codex(pause))+audioBtn(pause)+btn('结算撤离',()=>finish(false))+btn('继续',play))
+ dialog('稍事休息','<p>第 '+r.w+' 波　·　击败 '+r.kills+' 只</p><p>单发 '+fmt(power())+'　射速 '+rate().toFixed(1)+'/秒</p>'+r.l.map((v,i)=>v?'<em>'+cards[i][0]+' '+v+'</em>':'').join('')+'<p>击杀与元素反应积攒星能。点亮后点击星落炮，清除沿途小怪，重创首领。</p>',btn('元素图鉴',()=>codex(pause))+audioBtn(pause)+btn('结算撤离',()=>finish(false))+btn('继续',play))
 }
 function choose(){
  page('pick')
@@ -347,7 +431,7 @@ function finish(win){
  r.outcome=win?'通关':r.hp>0?'撤离':'失败'
  logMatch([r.id,stage,r.w,r.kills,r.outcome])
  let g=Math.floor((r.kills/6+r.bosses*12+(win?40:0))*(1+save.tree[4]*.25)*1.5**save.r*1.32**(stage-1))
- g+=r.bonus;save.g+=g
+ g+=r.bonus+60*r.loot;save.g+=g
  if(win){save.best=max(save.best,stage);save.stage++;save.wins++}
  persist();clearPending();sound(win?440:330,.6,'triangle',win?1320:90,.2)
  if(win){page('victory');r.reward=g;r.cleared=stage;melody([392,494,587,784,988,1175,1568],.135);return}
@@ -356,12 +440,12 @@ function finish(win){
 function results(win,g,stage){
  page('end')
  let r=run
- dialog(win?'防守成功！':'战斗'+r.outcome,icon(win?'reb':'gem',64)+'<p>第 '+stage+' 章　·　第 '+r.w+' 波　·　Lv.'+r.lv+'<br><b>本局击杀 '+r.kills+' · 累计 '+save.total.toLocaleString()+'</b><br>首领 '+r.bosses+' 只<br>元素反应 '+r.reactions+' 次　·　狂潮 '+r.rushes+' 次<br>追踪齐射 '+r.volleys+' 次</p><h2>'+icon('gem')+' +'+fmt(g)+'</h2><small>含狂潮奖励 +'+r.bonus+' 魔晶<br>'+(volatile?'本地存档不可用':win?'新章节已开启，可回营地转生':'魔晶可在科技工坊永久强化')+'</small>',back()+btn(win?'下一章':'再战一次',start,'','background:#ffcf50'))
+ dialog(win?'防守成功！':'战斗'+r.outcome,icon(win?'reb':'gem',64)+'<p>第 '+stage+' 章　·　第 '+r.w+' 波　·　Lv.'+r.lv+'<br><b>本局击杀 '+r.kills+' · 累计 '+save.total.toLocaleString()+'</b><br>首领 '+r.bosses+' 只<br>元素反应 '+r.reactions+' 次　·　狂潮 '+r.rushes+' 次<br>最高连击 '+r.peak+'　星落炮 '+r.fired+' 次</p><h2>'+icon('gem')+' +'+fmt(g)+'</h2><small>狂潮 +'+r.bonus+'　宝箱 +'+60*r.loot+' 魔晶<br>'+(volatile?'本地存档不可用':win?'新章节已开启，可回营地转生':'魔晶可在科技工坊永久强化')+'</small>',back()+btn(win?'下一章':'再战一次',start,'','background:#ffcf50'))
 }
 function spawn(k){
  let r=run,b=k===3,x=b?200:32+random()*336
  let hp=b?58000*80**(r.w/4-1)*3**(save.stage-1):
-  [49,71,42][k]*(region()===1&&k===1?1.35:1)*2.96**(r.t/15)*2.35**(save.stage-1)
+  [49,71,42][k]*(region()===1&&k===1?1.35:1)*2.96**(r.t/15)*(1+.1*max(0,r.w-5))*2.35**(save.stage-1)
  let el=b?(r.w===4?1:2):Math.floor(random()*3)
  r.en.push({el,last:-1,until:0,next:0,shift:false,x,y:165,ox:x,k,hp,max:hp,v:([43,34,70,31][k])*(b?1:(.9+random()*.22+r.w*.035)),ice:0,hit:0,phase:random()*6})
 }
@@ -370,10 +454,10 @@ function effect(x,y,txt,color,vx=0,vy=-65){
  if(txt&&txt!=='ring'&&txt!=='◆'&&run.fx.some(p=>p.txt&&abs(p.x-x)<43&&abs(p.y-y)<19))return
  if(run.fx.length<125)run.fx.push({x,y,txt,color,vx,vy,t:.48})
 }
-function hit(e,d,crit=false,el=run.ammo,primary=false){
+function hit(e,d,crit=false,el=run.ammo,primary=false,pure=false){
  if(e.hp<=0)return
  let r=run,l=r.l
-  let factor=(el+1)%3===e.el?1.8:el===e.el?.75:1
+  let base=d;let factor=(el+1)%3===e.el?1.8:el===e.el?.75:1
  if(primary&&factor>1)charge(r,el)
  if(el===0&&l[9]===2){
   // Repeated discharges build a short-lived conductive mark, including on bosses.
@@ -403,8 +487,10 @@ function hit(e,d,crit=false,el=run.ammo,primary=false){
   }
  }
  e.last=el;e.until=r.t+1.4
+ if(e.guard>0&&factor<1.8)d*=.42
+ if(pure)d=base
  if(e.k===3&&!e.shift&&e.hp-d<=e.max/2&&e.hp>d){
-  e.shift=true;e.el=(e.el+1)%3
+  royal(r,e);e.shift=true;e.el=(e.el+1)%3
   effect(e.x,e.y-60,'转为'+names[e.el]+'属性',tints[e.el])
  }
 
@@ -414,7 +500,8 @@ function hit(e,d,crit=false,el=run.ammo,primary=false){
  e.hit=.09
  if(e.hp>0)return
  r.kills++;r.xp++
-  r.combo++;r.lastKill=r.t
+  if(e.chest){r.loot++;r.energy=min(100,r.energy+25);r.rewardTime=1.5;r.lootNotice=0;melody([784,988,1175],.07)}
+ r.combo++;r.peak=max(r.peak,r.combo);r.lastKill=r.t
  if(r.rush){r.goldKills=(r.goldKills||0)+1;r.bonus=Math.floor(r.goldKills/3)}
  else r.meter+=1+min(1,r.combo*.08)+(el===0?.35:0)
  if(e.k===3){
@@ -640,8 +727,8 @@ function drawArsenal(r){
   box(-13,-9,26,15,7,ink)
   for(let k of [-1,1])oval(6*k,-2,2.4,4,'#7dffea')
  })
- if(r.morph<=0&&r.alert&&!r.burst&&!r.pulse&&r.rush<=5)label(r.count===12?'三色齐射 ×12':'追踪弹 ×6',200,454-r.alert*18,25,'#fff6ac',6)
- if(r.pulse&&!r.burst&&r.rush<=5&&r.morph<=0)label('百连冲击！',200,420,29,gold,6)
+ if(!r.nova&&r.morph<=0&&r.alert&&!r.burst&&!r.pulse&&r.rush<=5)label(r.count===12?'三色齐射 ×12':'追踪弹 ×6',200,454-r.alert*18,25,'#fff6ac',6)
+ if(!r.nova&&r.pulse&&!r.burst&&r.rush<=5&&r.morph<=0)label('百连冲击！',200,420,29,gold,6)
  box(14,88,182,43,15,'#242644ef')
  for(let i=0;i<12;i++)box(24+i*13.6,116,11,8,3,i<r.pips?'#fff068':'#666681')
  for(let i=0;i<3;i++){
@@ -659,6 +746,7 @@ function update(dt){
  if(r.burst.t<1.55)return
  r.burst=null
  }
+ r.warning-=dt;r.lootNotice-=dt;r.rewardTime-=dt
  r.rush=max(0,r.rush-dt)
  r.notice=max(0,r.notice-dt)
  if(r.t-r.lastKill>1.65){r.combo=0;r.paid=false}
@@ -669,7 +757,7 @@ function update(dt){
  if(r.t-r.lastSave>=1){checkpoint();r.lastSave=r.t}
  r.t+=dt;r.cool-=dt;r.spawn-=dt;r.flash-=dt;r.red-=dt
  let w=min(8,1+Math.floor(r.t/15))
- if(w!==r.w){r.w=w;if(w%4===0)spawn(3)}
+ if(w!==r.w){r.w=w;if(w%4===0)spawn(3);else if([2,5,7].includes(w))summonChest(r)}
  if(r.spawn<=0&&r.t<120){
  let count=3+Math.floor(w*.94)+(r.rush?4:0)
  if(w>=2&&r.t>=(r.pack||0)){
@@ -680,13 +768,14 @@ function update(dt){
  r.spawn=.64-.043*w+.065*sin(r.t*2)
  }
  for(let e of r.en){if(e.hp<=0)continue
- e.ice-=dt;e.hit-=dt
+ e.ice-=dt;e.hit-=dt;if(e.guard>0)e.guard-=dt;if(e.dash>0)e.dash-=dt
  let pace=e.k===3?1:e.el===2&&e.hp<e.max*.5?1.28:e.el===0&&sin(e.phase+3*r.t)>.86?1.48:1
  e.freeze=max(0,(e.freeze||0)-dt)
- e.y+=(e.freeze?0:dt)*e.v*pace*(1+max(0,w-4)*.055)*(e.k===3?(e.ice>0?.92:1):e.ice>0?.86-l[2]*.1:e.damp>r.t?.8:1)
+ e.y+=(e.freeze?0:dt)*(e.dash>0&&e.dash<1.25?2.8:1)*e.v*pace*(1+max(0,w-4)*.055)*(e.k===3?(e.ice>0?.92:1):e.ice>0?.86-l[2]*.1:e.damp>r.t?.8:1)
  e.rad=(e.k===3?44:15)+(e.y-165)*.026
  e.x=e.ox+(e.k===2?region()===2?30:20:6)*sin(e.phase+r.t*2)
- if(e.y>=620){e.hp=0;r.hp=e.k===3?0:max(0,r.hp-(e.k===2?2:1));r.red=.28;sound(145,.22,'triangle',40,.25)}
+ if(e.chest){e.x=200+135*sin(r.t*1.1);e.rad=27}
+ if(e.y>=620){e.hp=0;if(e.chest)continue;r.hp=e.k===3?0:max(0,r.hp-(e.k===2?2:1));r.red=.28;sound(145,.22,'triangle',40,.25)}
  }
  if(r.hp<=0)return finish(false)
  r.en=r.en.filter(e=>e.hp>0).sort((a,b)=>b.y-a.y)
@@ -710,12 +799,13 @@ function update(dt){
  }
  magicTick(r,dt)
  arsenal(r,dt)
+ novaStep(r,dt)
  for(let p of r.fx){p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;if(!p.txt)p.vy+=450*dt}
  r.fx=r.fx.filter(p=>p.t>0)
  r.lines=r.lines.filter(p=>(p.t-=dt)>0)
  if(r.burst)return
  if(r.t>=120&&!r.en.some(e=>e.hp>0))return finish(true)
- if(!r.rush&&!r.alert&&!r.pulse&&r.t>=(r.nextCard||0)&&r.xp>=r.need&&r.lv<8&&r.t<118){r.nextCard=r.t+12;r.xp-=r.need;r.lv++;r.need=[0,32,60,82,106,134,160,190,300][r.lv];sound(480,.32,'sine',1240,.18);choose()}
+ if(!r.nova&&!r.rush&&!r.alert&&!r.pulse&&r.t>=(r.nextCard||0)&&r.xp>=r.need&&r.lv<8&&r.t<118){r.nextCard=r.t+12;r.xp-=r.need;r.lv++;r.need=[0,32,60,82,106,134,160,190,300][r.lv];sound(480,.32,'sine',1240,.18);choose()}
 }
 
 const seals=tints.map((t,i)=>cache(24,24,()=>{
@@ -850,14 +940,14 @@ function magicHUD(r){
    let x=(i*91)%400,y=700-(i*173+clock*246)%590
    sparkle(x,y,.38+.35*sin(i+8*clock),i%2?gold:white)
   }
-  label('魔晶狂潮',200,hot&&r.rush>5?397:506,r.rush>5?39:25,gold,6)
-  label('双倍火力   ◆ +'+r.bonus,200,r.rush>5?444:535,16,white)
+  if(!r.nova)label('魔晶狂潮',200,r.rush>5?397:493,r.rush>5?39:25,gold,6)
+  if(!r.nova)label('双倍火力   ◆ +'+r.bonus,200,r.rush>5?444:516,15,white)
  }
  box(202,109,182,22,11,ink)
  if(f>0)box(205,112,176*f,16,8,fade(679,24,'#fff071','#ffac20'))
  label(hot?'狂潮  '+r.rush.toFixed(1)+' s':'魔晶狂潮   '+Math.floor(f*100)+'%',293,120,14,white,3)
  if(r.combo>=3)label(r.combo+' 连击',65,595,17,gold)
- if(r.notice>0)label(r.react,340,594,17,r.tint)
+ if(r.notice>0)label(r.react,57,562,17,r.tint)
  if(r.burst&&mode!=='end')celebrate(r.burst.t,false)
 }
 function celebrate(t,win){
@@ -925,12 +1015,21 @@ function battle(){
  if(e.el===0&&sin(e.phase+3*r.t)>.86)sparkle(e.x-7,e.y-e.rad-4,.7,gold)
  if(e.el===2&&e.hp<e.max*.5)sparkle(e.x-6,e.y-e.rad-6,.9,'#ff633d')
  }
+ if(e.guard>0)oval(e.x,e.y,65,65,"#ffde5188",4)
  if(e.ice>0)oval(e.x,e.y,e.rad+4,e.rad,'#89eeffcc')
- mob(e.k,e.x,e.y-abs(sin(clock*6+e.phase))*6,s*(e.hit>0?.89:1),sin(clock*5+e.phase)*.11)
+ if(e.chest)chest(e.x,e.y,.73);else mob(e.k,e.x,e.y-abs(sin(clock*6+e.phase))*6,s*(e.hit>0?.89:1),sin(clock*5+e.phase)*.11)
+ if(e.k===3)local(e.x,e.y,s,0,()=>{
+  for(let side of [-1,1])local(side*40,-10,1,side*.25,()=>{
+   c.scale(side,1)
+   if(!r.zone)path('M-6 5Q8 -19 34 -20Q32 -10 21 -6L28 -5Q20 9 1 13Z',white,3)
+   else if(r.zone===1)path('M-6 -7L8 -16L20 -8L20 6L8 14L-6 6Z',gold,3)
+   else path('M-7 9L6 -22L14 -7L29 -14L14 12Z','#82fff4',3)
+  })
+ })
  if(e.freeze)local(e.x,e.y,s,0,()=>path('M-45 -17L-22 -48L24 -48L46 -9L33 32L-33 32Z','#75ecff86',3))
  let badge=e.k===3?34:21
  c.drawImage(seals[e.el],e.x+e.rad*.7-badge/2,e.y-e.rad*.72-badge/2,badge,badge)
- if(e.k===3||e.hp<e.max){box(e.x-e.rad,e.y+e.rad,e.rad*2,5,2,ink);box(e.x-e.rad,e.y+e.rad,e.rad*2*e.hp/e.max,4,2,e.k===3?'#ff6980':'#ffb339')}
+ if(e.k===3||e.chest||e.hp<e.max){box(e.x-e.rad,e.y+e.rad,e.rad*2,5,2,ink);box(e.x-e.rad,e.y+e.rad,e.rad*2*e.hp/e.max,4,2,e.k===3?'#ff6980':'#ffb339')}
  }
  c.save();c.beginPath();c.rect(0,132,400,547);c.clip()
  paintMagic(r)
@@ -962,14 +1061,14 @@ function battle(){
  if(boss){
  box(40,136,320,23,9,ink)
  box(43,139,314*boss.hp/boss.max,14,7,'#ff7495')
- label('首领 '+signName(boss.el)+'  用'+signName((boss.el+2)%3)+'  '+fmt(boss.hp)+' · '+Math.ceil(100*boss.hp/boss.max)+'%',200,147,13)
+ label(kings[r.zone]+' '+signName(boss.el)+'  用'+signName((boss.el+2)%3)+'  '+fmt(boss.hp)+' · '+Math.ceil(100*boss.hp/boss.max)+'%',200,147,13)
  }
  label('击败 '+r.kills,63,645,16)
  label('攻击 '+fmt(power()),329,645,16,gold)
  box(147,550,106,10,5,ink)
  box(150,553,100*r.heat,4,3,r.lock?'#ff8163':r.boost?'#fff580':'#67f4e6')
  label(r.rush?'无限超频':r.lock?'冷却中':r.boost?'超频 ×1.8':'按住超频',200,536,14,r.boost?gold:white)
- if(r.focus>=0&&!r.burst){
+ if(r.focus>=0&&!r.burst&&!r.nova){
   let i=r.focus
   if(r.morph>0&&r.rush<=5)label(cards[9+i][0]+(r.l[9+i]===2?' · 专精':' · 进化'),200,360,29,tints[i],6)
   else if(r.call>0&&!r.alert&&!r.pulse&&r.rush<=5)label(['万钧落雷','极地冰潮','流星火雨'][i],200,385,24,tints[i],5)
@@ -977,8 +1076,9 @@ function battle(){
  if(r.t<4)label('左右滑动瞄准 · 松手自动追踪',200,503,18)
  else if(r.t<9)label('雷是石头 · 水是剪刀 · 火是布',200,502,17)
  else if(r.t<14)label('克制充能 · 集齐三色追踪弹翻倍',200,502,16)
- else if(r.t%15<1.6&&r.t<120)label(r.w%4?'第 '+r.w+' 波':'王冠魔物来袭！',200,270,29,gold,6)
+ else if(!r.lootNotice&&r.t%15<1.6&&r.t<120)label(r.w%4?'第 '+r.w+' 波':kings[r.zone]+'来袭！',200,270,29,gold,6)
  drawArsenal(r)
+ if(!r.burst)sky(r)
  magicHUD(r)
 }
 function point(e){
@@ -992,7 +1092,8 @@ document.onvisibilitychange=()=>{if(document.hidden){checkpoint();if(mode==='pla
 window.onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){if(mode==='play')pause();else if(mode==='paused')play();else if(['tech','guide','rebirth','end','ledger'].includes(mode))home()}
- if(e.code==='Space'&&mode==='home'){e.preventDefault();_unlockSound();start()}
+ if(e.code==='Space'&&mode==='home'){e.preventDefault();_unlockSound();start();return}
+ if(mode==='play'&&e.code==='Space'){e.preventDefault();launch()}
  if(mode==='play'&&['Digit0','Digit1','Digit2','Digit3'].includes(e.code))attune(+e.code.slice(-1)-1)
  if(mode==='pick'&&'123'.includes(e.key))ui.querySelectorAll('.row')[+e.key-1]?.click()
 }
