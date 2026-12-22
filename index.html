@@ -220,7 +220,7 @@ const zone=()=>['风铃原野','蜜糖山谷','薄荷丘陵'][region()]
 const back=()=>btn('返回营地',home)
 function guide(){
  page('guide')
- dialog('守卫手册','<div style="text-align:left"><p>松手自动拦截。按住提前开火，射速 ×1.8，能量耗尽后自动充能。左右滑动扫射。优先拦截靠近虚线的魔物。</p><p>每波 15 秒。普通魔物突破扣 1 点，小龙扣 2 点。首领突破直接失败。星落炮蓄满后点按清场，飞翼宝箱可补充星能。</p><p>拾取自动完成。每级伤害 ×1.55。搭档各 1 级立即进化，可同时装备三把进化枪。连杀充满金槽，开启 6 秒魔晶狂潮，火力翻倍、额外掉落魔晶。</p><small>雷霆双轨　连锁 + 超频 → 落雷跳链<br>冰川棱镜　霜冻 + 穿甲 → 穿透冰潮<br>熔星重炮　爆破 + 重弹 → 陨石火场</small><p>首领半血变招。风铃王召援，蜜糖王开盾（克制可破防），薄荷王蓄力冲锋。</p></div>',back()+btn('元素图鉴',()=>codex(guide)))
+ dialog('守卫手册','<div style="text-align:left"><p>松手自动拦截。按住提前开火，射速 ×1.8，能量耗尽后自动充能。左右滑动扫射。优先拦截靠近虚线的魔物。</p><p>每波 15 秒。小怪突破扣 1 点，小龙扣 2 点，随后保护 0.16 秒。首领突破直接失败。星落炮蓄满后点按清场，飞翼宝箱可补充星能。</p><p>拾取自动完成。每级伤害 ×1.55。搭档各 1 级立即进化，可同时装备三把进化枪。连杀充满金槽，开启 6 秒魔晶狂潮，火力翻倍、额外掉落魔晶。</p><small>雷霆双轨　连锁 + 超频 → 落雷跳链<br>冰川棱镜　霜冻 + 穿甲 → 穿透冰潮<br>熔星重炮　爆破 + 重弹 → 陨石火场</small><p>首领半血变招。风铃王召援，蜜糖王开盾（克制可破防），薄荷王蓄力冲锋。</p></div>',back()+btn('元素图鉴',()=>codex(guide)))
 }
 const nodes=[['重型枪管','伤害 ×1.35'],['弹药工坊','射速 +15%'],['橡木围墙','耐久 +3'],['精密瞄具','暴击 +5%'],['魔晶棱镜','结算 +25%'],['战术补给','重抽 +1']]
 function tech(){
@@ -257,7 +257,7 @@ function codex(backTo){
  page('codex')
  dialog('元素图鉴','<p>弹丸克制魔物时伤害 ×1.8<br>同属性 ×0.75，其余 ×1</p>'+
  names.map((v,i)=>'<div class="row" style="cursor:auto;background:'+tints[i]+'">'+icon('hand'+i)+'<span>'+signName(i)+' 克 '+signName((i+1)%3)+'<small style="color:#363450">'+['水后接雷 · 感电，传导至附近魔物','火后接水 · 蒸发，单次伤害 ×2.4','雷后接火 · 超载，范围爆炸'][i]+'</small></span></div>').join('')+
- '<p>默认轮转自动打出反应。点底部按钮可锁定元素，集中克制首领。</p><small>连续命中同一目标，1.4 秒内用主弹接续上一种元素触发反应。水弹减速，雷弹提升狂潮充能，火弹对残血目标增伤。首领半血会变换属性。</small><p>雷怪会冲刺，水怪减免 20% 间接伤害，火怪半血后加速。</p><small>狂潮期间每击败 3 只额外获得 1 魔晶。</small>',btn('返回',backTo)+btn('猜拳弹幕',()=>signBook(backTo))+btn('武器',()=>armory(backTo)))
+ '<p>轮转触发反应。锁定增强该系伤害，进化和专精后倍率见右侧。</p><small>连续命中同一目标，1.4 秒内用主弹接续上一种元素触发反应。水弹减速，雷弹提升狂潮充能，火弹对残血目标增伤。首领半血会变换属性。</small><p>雷怪会冲刺，水怪减免 20% 间接伤害，火怪半血后加速。</p><small>狂潮期间每击败 3 只额外获得 1 魔晶。</small>',btn('返回',backTo)+btn('猜拳弹幕',()=>signBook(backTo))+btn('武器',()=>armory(backTo)))
 }
 function armory(backTo){
  page('codex')
@@ -378,7 +378,7 @@ function attune(i){
 function pause(){
  page('paused')
  let r=run
- dialog('稍事休息','<p>第 '+r.w+' 波　·　击败 '+r.kills+' 只</p><p>单发 '+fmt(power())+'　射速 '+rate().toFixed(1)+'/秒</p>'+r.l.map((v,i)=>v?'<em>'+cards[i][0]+' '+v+'</em>':'').join('')+'<p>击杀与元素反应积攒星能。点亮后点击星落炮，清除沿途小怪，重创首领。</p>',btn('元素图鉴',()=>codex(pause))+audioBtn(pause)+btn('结算撤离',()=>finish(false))+btn('继续',play))
+ dialog('稍事休息','<p>第 '+r.w+' 波　·　击败 '+r.kills+' 只</p><p>单发 '+fmt(power()*focusPower(r))+'　射速 '+rate().toFixed(1)+'/秒</p>'+r.l.map((v,i)=>v?'<em>'+cards[i][0]+' '+v+'</em>':'').join('')+'<p>击杀与元素反应积攒星能。点亮后点击星落炮，清除沿途小怪，重创首领。</p>',btn('元素图鉴',()=>codex(pause))+audioBtn(pause)+btn('结算撤离',()=>finish(false))+btn('继续',play))
 }
 function choose(){
  page('pick')
@@ -420,6 +420,11 @@ function choose(){
    play()
   },'row',evo||master?'background:'+colors[k]+'66':'')
  }).join(''),btn('重新抽取　×'+r.reroll,()=>{r.reroll--;choose()},'','',!r.reroll))
+}
+function focusPower(r){
+ if(r.element<0)return 1
+ const rank=r.l[9+r.element]
+ return rank===2?[2.2,1.4,2.25][r.element]:rank?1.3:1.2
 }
 function power(){return 10*1.35**save.tree[0]*2**save.r*1.55**(run.lv-1)*1.34**(run.w-1)*1.65**run.l[5]}
 function rate(){return 12*(1+save.tree[1]*.15+run.l[1]*.35)}
@@ -488,6 +493,8 @@ function hit(e,d,crit=false,el=run.ammo,primary=false,pure=false){
  }
  e.last=el;e.until=r.t+1.4
  if(e.guard>0&&factor<1.8)d*=.42
+ // A locked gun gives up automatic reactions. Only its own element gains focus.
+ if(!pure&&r.element===el)d*=focusPower(r)
  if(pure)d=base
  if(e.k===3&&!e.shift&&e.hp-d<=e.max/2&&e.hp>d){
   royal(r,e);e.shift=true;e.el=(e.el+1)%3
@@ -775,7 +782,10 @@ function update(dt){
  e.rad=(e.k===3?44:15)+(e.y-165)*.026
  e.x=e.ox+(e.k===2?region()===2?30:20:6)*sin(e.phase+r.t*2)
  if(e.chest){e.x=200+135*sin(r.t*1.1);e.rad=27}
- if(e.y>=620){e.hp=0;if(e.chest)continue;r.hp=e.k===3?0:max(0,r.hp-(e.k===2?2:1));r.red=.28;sound(145,.22,'triangle',40,.25)}
+ if(e.y>=620){e.hp=0;if(e.chest)continue;if(e.k===3||r.t>=(r.safeUntil||0)){
+   r.hp=e.k===3?0:max(0,r.hp-(e.k===2?2:1))
+   r.safeUntil=r.t+.16;r.red=.28;sound(145,.22,'triangle',40,.25)
+  }}
  }
  if(r.hp<=0)return finish(false)
  r.en=r.en.filter(e=>e.hp>0).sort((a,b)=>b.y-a.y)
@@ -1051,7 +1061,10 @@ function battle(){
  }
  if(r.flash>0)sparkle(200+sin(r.a)*(r.focus>=0?150:115),(r.focus>=0?723:752)-cos(r.a)*(r.focus>=0?150:115),2.8,'#fffcb5')
  drawGun(r)
- if(r.red>0)box(0,0,400,800,0,'rgba(255,61,42,'+r.red+')')
+ if(r.red>0){
+  box(0,611,400,18,4,r.t<r.safeUntil?'#bcfcffbd':'#ff785688')
+  box(0,0,400,800,0,'rgba(255,61,42,'+r.red*.42+')')
+ }
  box(14,30,135,38,17,'#30304bea');label('♥ '+r.hp+' / '+r.max,81,49,19,'#ffadb1',0)
  label('第 '+r.w+' / 8 波',240,40,20)
  label(r.t>=120?'清扫余敌':Math.ceil(120-r.t)+' 秒',240,67,15)
@@ -1064,7 +1077,8 @@ function battle(){
  label(kings[r.zone]+' '+signName(boss.el)+'  用'+signName((boss.el+2)%3)+'  '+fmt(boss.hp)+' · '+Math.ceil(100*boss.hp/boss.max)+'%',200,147,13)
  }
  label('击败 '+r.kills,63,645,16)
- label('攻击 '+fmt(power()),329,645,16,gold)
+ label('攻击 '+fmt(power()*focusPower(r)),329,645,16,gold)
+ if(r.element>=0)label(names[r.element]+' ×'+focusPower(r),328,520,15,tints[r.element])
  box(147,550,106,10,5,ink)
  box(150,553,100*r.heat,4,3,r.lock?'#ff8163':r.boost?'#fff580':'#67f4e6')
  label(r.rush?'无限超频':r.lock?'冷却中':r.boost?'超频 ×1.8':'按住超频',200,536,14,r.boost?gold:white)
